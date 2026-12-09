@@ -2,7 +2,7 @@
 <!DOCTYPE html>
 <html>
 <body style="font-family: Arial, sans-serif; color: #222; padding: 16px;">
-    <h2 style="color:#1e3a8a;">⏰ Pedido próximo a vencer</h2>
+    <h2 style="color:#1e3a8a;">Pedido próximo a vencer</h2>
     <p><strong>Folio:</strong> {{ $pedido->folio }}</p>
     <p><strong>Cliente:</strong> {{ $pedido->cliente->nombre ?? 'Sin cliente asignado' }}</p>
     <p><strong>Descripción:</strong> {{ $pedido->descripcion ?? 'Sin descripción' }}</p>

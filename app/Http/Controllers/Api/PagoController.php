@@ -14,9 +14,13 @@ class PagoController extends BaseController
     public function index(Request $request)
     {
         $query = Pago::with(['pedido.cliente'])->orderBy('fecha', 'desc');
+        $validado = $request->validate([
+            'mes' => 'sometimes|date_format:Y-m',
+        ]);
 
-        if ($request->filled('mes')) {
-            $query->whereRaw("DATE_FORMAT(fecha, '%Y-%m') = ?", [$request->mes]);
+        if (isset($validado['mes'])) {
+            [$anio, $mes] = explode('-', $validado['mes']);
+            $query->whereYear('fecha', $anio)->whereMonth('fecha', $mes);
         }
 
         return response()->json(["success" => true, "data" => $query->get()]);
@@ -25,10 +29,14 @@ class PagoController extends BaseController
     // GET /pagos/resumen?mes=2026-08
     public function resumen(Request $request)
     {
-        $mes = $request->get('mes', now()->format('Y-m'));
+        $validado = $request->validate([
+            'mes' => 'sometimes|date_format:Y-m',
+        ]);
+        $mes = $validado['mes'] ?? now()->format('Y-m');
+        [$anio, $numeroMes] = explode('-', $mes);
 
-        $totalAnticipos = Pago::whereRaw("DATE_FORMAT(fecha, '%Y-%m') = ?", [$mes])->sum('monto');
-        $totalGastos = Gasto::whereRaw("DATE_FORMAT(fecha, '%Y-%m') = ?", [$mes])->sum('monto');
+        $totalAnticipos = Pago::whereYear('fecha', $anio)->whereMonth('fecha', $numeroMes)->sum('monto');
+        $totalGastos = Gasto::whereYear('fecha', $anio)->whereMonth('fecha', $numeroMes)->sum('monto');
 
         return response()->json([
             "success" => true,

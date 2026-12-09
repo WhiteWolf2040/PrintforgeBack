@@ -13,9 +13,13 @@ class GastoController extends BaseController
     public function index(Request $request)
     {
         $query = Gasto::with('registrador')->orderBy('fecha', 'desc');
+        $validado = $request->validate([
+            'mes' => 'sometimes|date_format:Y-m',
+        ]);
 
-        if ($request->filled('mes')) {
-            $query->whereRaw("DATE_FORMAT(fecha, '%Y-%m') = ?", [$request->mes]);
+        if (isset($validado['mes'])) {
+            [$anio, $mes] = explode('-', $validado['mes']);
+            $query->whereYear('fecha', $anio)->whereMonth('fecha', $mes);
         }
 
         return response()->json(["success" => true, "data" => $query->get()]);

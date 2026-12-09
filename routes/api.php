@@ -2,6 +2,7 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Middleware\EnsureAdminRole;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CotizacionController;
 use App\Http\Controllers\Api\ClienteController;
@@ -9,12 +10,14 @@ use App\Http\Controllers\Api\PedidoController;
 use App\Http\Controllers\Api\PagoController;
 use App\Http\Controllers\Api\GastoController;
 use App\Http\Controllers\Api\MaterialController;
+use App\Http\Controllers\Api\EventoController;
 
 Route::post('/login', [AuthController::class, 'login']);
-Route::put('/mi-cuenta/notificaciones', [AuthController::class, 'actualizarNotificaciones']); // NUEVO
+Route::post('/login/google', [AuthController::class, 'loginConGoogle']);
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', [AuthController::class, 'user']);
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::put('/mi-cuenta/notificaciones', [AuthController::class, 'actualizarNotificaciones']);
 
     Route::get('/cotizaciones/pendientes', [CotizacionController::class, 'pendientes']);
     Route::get('/cotizaciones', [CotizacionController::class, 'index']);
@@ -49,4 +52,15 @@ Route::delete('/pagos/{id}', [PagoController::class, 'destroy']);
     Route::delete('/materiales/{id}', [MaterialController::class, 'destroy']);
     Route::patch('/materiales/{id}/stock', [MaterialController::class, 'ajustarStock']);
     Route::post('/materiales/{id}/compra', [MaterialController::class, 'registrarCompra']);
+
+    Route::get('/eventos', [EventoController::class, 'index']);
+    Route::get('/eventos/{id}', [EventoController::class, 'show']);
+    Route::middleware(EnsureAdminRole::class)->group(function () {
+        Route::post('/eventos', [EventoController::class, 'store']);
+        Route::patch('/eventos/{id}', [EventoController::class, 'update']);
+        Route::delete('/eventos/{id}', [EventoController::class, 'destroy']);
+        Route::post('/eventos/{eventoId}/inventario', [EventoController::class, 'storeInventario']);
+        Route::patch('/eventos/{eventoId}/inventario/{itemId}', [EventoController::class, 'updateVenta']);
+        Route::delete('/eventos/{eventoId}/inventario/{itemId}', [EventoController::class, 'destroyInventario']);
+    });
 });

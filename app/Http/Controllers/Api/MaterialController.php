@@ -2,7 +2,6 @@
 // app/Http/Controllers/Api/MaterialController.php
 namespace App\Http\Controllers\Api;
 
-use App\Http\Controllers\Controller;
 use App\Models\Material;
 use App\Models\Gasto;
 use Illuminate\Http\Request;
@@ -40,6 +39,8 @@ class MaterialController extends BaseController
             'tipo'              => 'required|in:PLA,PLA+,PETG,ABS,TPU,Resina,Otro',
             'color'             => 'required|string|max:50',
             'peso_rollo_gramos' => 'required|numeric|min:1',
+            'costo_rollo'       => 'nullable|numeric|min:0',
+            'costo_por_gramo'   => 'sometimes|numeric|min:0',
         ]);
 
         $existe = Material::where('tipo', $validado['tipo'])
@@ -53,11 +54,17 @@ class MaterialController extends BaseController
             ], 422);
         }
 
+        $costoPorGramo = isset($validado['costo_por_gramo'])
+            ? $validado['costo_por_gramo']
+            : (isset($validado['costo_rollo'])
+                ? round($validado['costo_rollo'] / $validado['peso_rollo_gramos'], 4)
+                : 0.5);
+
         $material = Material::create([
             'nombre'            => $validado['nombre'],
             'tipo'              => $validado['tipo'],
             'color'             => $validado['color'],
-            'costo_por_gramo'   => 0, // se define hasta la primera compra
+            'costo_por_gramo'   => $costoPorGramo,
             'peso_rollo_gramos' => $validado['peso_rollo_gramos'],
             'stock_gramos'      => 0,
             'activo'            => true,

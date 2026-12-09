@@ -11,6 +11,10 @@ class Cotizacion extends Model
 
     protected $fillable = [
         'cliente_id',
+        'cliente_nombre',
+        'cliente_telefono',
+        'cliente_email',
+        'cliente_notas',
         'material_id',
         'descripcion',
         'tipo',
@@ -36,10 +40,18 @@ class Cotizacion extends Model
         'reparto_empresa_monto',
         'reparto_dueno_monto',
         'reparto_honorarios_monto',
+        'modelo_3d_monto',
+        'switches_cantidad',
+        'switches_costo_unitario',
         'creado_por',
         'tipo_precio',
         'precio_personalizado',
         'precio_final',
+        'precio_subtotal',
+        'iva_porcentaje',
+        'iva_monto',
+        'retencion_isr_porcentaje',
+        'retencion_isr_monto',
         'tipo_filamento',
         'color_filamento',
         // Mayoreo (NUEVO)
@@ -63,5 +75,15 @@ class Cotizacion extends Model
     public function cliente()
     {
         return $this->belongsTo(\App\Models\Cliente::class, 'cliente_id', 'id_cliente');
+    }
+
+    public function material()
+    {
+        return $this->belongsTo(Material::class, 'material_id', 'id_materiales');
+    }
+
+    public function items()
+    {
+        return $this->hasMany(CotizacionItem::class, 'cotizacion_id', 'id_cotizaciones');
     }
 }
