@@ -150,6 +150,47 @@ class QuotationItemsAndEventInventoryTest extends TestCase
             ->assertJsonPath('data.saldo_inicial', 50000);
     }
 
+    public function test_only_realized_profit_from_finalized_events_counts_as_monthly_income(): void
+    {
+        Sanctum::actingAs($this->admin(36));
+
+        $evento = $this->postJson('/api/eventos', [
+            'nombre' => 'Merryland',
+            'fecha' => '2026-12-19',
+        ])->assertCreated()->json('data');
+
+        $producto = $this->postJson("/api/eventos/{$evento['id_eventos']}/inventario", [
+            'producto_nombre' => 'Producto de prueba',
+            'cantidad_preparada' => 20,
+            'costo_unitario' => 20,
+            'precio_unitario' => 50,
+        ])->assertCreated()->json('data');
+
+        $this->patchJson("/api/eventos/{$evento['id_eventos']}/inventario/{$producto['id_evento_inventario']}", [
+            'cantidad_vendida' => 10,
+        ])->assertOk();
+
+        $this->getJson('/api/pagos/resumen?mes=2026-12')
+            ->assertOk()
+            ->assertJsonPath('data.ingresos_eventos', 0)
+            ->assertJsonPath('data.total_ingresos', 0);
+
+        $this->patchJson("/api/eventos/{$evento['id_eventos']}", [
+            'estado' => 'finalizado',
+        ])->assertOk();
+
+        $this->getJson('/api/pagos/resumen?mes=2026-12')
+            ->assertOk()
+            ->assertJsonPath('data.ingresos_eventos', 300)
+            ->assertJsonPath('data.total_ingresos', 300)
+            ->assertJsonPath('data.saldo_antes_gastos', 300)
+            ->assertJsonPath('data.balance', 300);
+
+        $this->getJson('/api/pagos/resumen?mes=2027-01')
+            ->assertOk()
+            ->assertJsonPath('data.saldo_inicial', 300);
+    }
+
     private function admin(int $id): usuario
     {
         $admin = new usuario();
