@@ -128,6 +128,7 @@ class QuotationItemsAndEventInventoryTest extends TestCase
             ->assertJsonPath('data.saldo_inicial', 22000)
             ->assertJsonPath('data.total_anticipos', 10000)
             ->assertJsonPath('data.total_gastos', 12000)
+            ->assertJsonPath('data.saldo_antes_gastos', 32000)
             ->assertJsonPath('data.saldo_final', 20000)
             ->assertJsonPath('data.saldo_inicial_editado', false);
     }

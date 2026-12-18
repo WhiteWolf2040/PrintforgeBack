@@ -53,6 +53,7 @@ class PagoController extends BaseController
                 "total_gastos"    => (float) $totalGastos,
                 "balance"         => $balance,
                 "saldo_inicial"   => $saldoInicial,
+                "saldo_antes_gastos" => round($saldoInicial + (float) $totalAnticipos, 2),
                 "saldo_final"     => round($saldoInicial + $balance, 2),
                 "saldo_inicial_editado" => SaldoCajaMensual::where('mes', $mes)->exists(),
             ]
