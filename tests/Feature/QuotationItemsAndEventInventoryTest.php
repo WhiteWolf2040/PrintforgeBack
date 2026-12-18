@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -61,6 +62,91 @@ class QuotationItemsAndEventInventoryTest extends TestCase
             ->assertJsonPath('data.cantidad_preparada', 15)
             ->assertJsonPath('data.ganancia_potencial', 150)
             ->assertJsonPath('data.producto_nombre', 'Llavero');
+    }
+
+    public function test_pedido_can_update_description_and_delivery_date(): void
+    {
+        Sanctum::actingAs($this->admin(33));
+        DB::table('pedidos')->insert([
+            'id_pedidos' => 1,
+            'descripcion' => 'Descripción anterior',
+            'fecha_limite' => null,
+            'estado' => 'cotizado',
+            'monto_total' => 100,
+        ]);
+
+        $this->patchJson('/api/pedidos/1', [
+            'descripcion' => 'Descripción actualizada',
+            'fecha_limite' => '2026-12-20',
+        ])->assertOk()
+            ->assertJsonPath('data.descripcion', 'Descripción actualizada')
+            ->assertJsonPath('data.fecha_limite', '2026-12-20');
+    }
+
+    public function test_cash_summary_carries_previous_month_closing_balance_forward(): void
+    {
+        Sanctum::actingAs($this->admin(34));
+        DB::table('pedidos')->insert([
+            'id_pedidos' => 2,
+            'descripcion' => 'Pedido de prueba',
+            'estado' => 'cotizado',
+            'monto_total' => 150,
+        ]);
+        DB::table('pagos')->insert([
+            'id_pagos' => 1,
+            'pedido_id' => 2,
+            'tipo' => 'anticipo',
+            'monto' => 30000,
+            'fecha' => '2026-11-10',
+            'metodo_pago' => 'efectivo',
+        ]);
+        DB::table('gastos')->insert([
+            'id_gastos' => 1,
+            'categoria' => 'material',
+            'descripcion' => 'Compra de material',
+            'monto' => 8000,
+            'fecha' => '2026-11-15',
+        ]);
+        DB::table('pagos')->insert([
+            'id_pagos' => 2,
+            'pedido_id' => 2,
+            'tipo' => 'pago_final',
+            'monto' => 10000,
+            'fecha' => '2026-12-10',
+            'metodo_pago' => 'efectivo',
+        ]);
+        DB::table('gastos')->insert([
+            'id_gastos' => 2,
+            'categoria' => 'luz',
+            'descripcion' => 'Recibo de luz',
+            'monto' => 12000,
+            'fecha' => '2026-12-12',
+        ]);
+
+        $this->getJson('/api/pagos/resumen?mes=2026-12')
+            ->assertOk()
+            ->assertJsonPath('data.saldo_inicial', 22000)
+            ->assertJsonPath('data.total_anticipos', 10000)
+            ->assertJsonPath('data.total_gastos', 12000)
+            ->assertJsonPath('data.saldo_final', 20000)
+            ->assertJsonPath('data.saldo_inicial_editado', false);
+    }
+
+    public function test_manual_cash_opening_balance_is_saved_and_used_for_future_months(): void
+    {
+        Sanctum::actingAs($this->admin(35));
+
+        $this->putJson('/api/pagos/resumen', [
+            'mes' => '2026-12',
+            'saldo_inicial' => 50000,
+        ])->assertOk()
+            ->assertJsonPath('data.saldo_inicial', 50000)
+            ->assertJsonPath('data.saldo_final', 50000)
+            ->assertJsonPath('data.saldo_inicial_editado', true);
+
+        $this->getJson('/api/pagos/resumen?mes=2027-01')
+            ->assertOk()
+            ->assertJsonPath('data.saldo_inicial', 50000);
     }
 
     private function admin(int $id): usuario

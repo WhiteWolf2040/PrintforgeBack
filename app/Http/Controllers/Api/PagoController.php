@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Pago;
 use App\Models\Gasto;
+use App\Models\SaldoCajaMensual;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller as BaseController;
 
@@ -33,10 +35,15 @@ class PagoController extends BaseController
             'mes' => 'sometimes|date_format:Y-m',
         ]);
         $mes = $validado['mes'] ?? now()->format('Y-m');
-        [$anio, $numeroMes] = explode('-', $mes);
-
-        $totalAnticipos = Pago::whereYear('fecha', $anio)->whereMonth('fecha', $numeroMes)->sum('monto');
-        $totalGastos = Gasto::whereYear('fecha', $anio)->whereMonth('fecha', $numeroMes)->sum('monto');
+        $inicioMes = Carbon::createFromFormat('Y-m', $mes)->startOfMonth()->toDateString();
+        $totalAnticipos = Pago::whereYear('fecha', substr($mes, 0, 4))
+            ->whereMonth('fecha', substr($mes, 5, 2))
+            ->sum('monto');
+        $totalGastos = Gasto::whereYear('fecha', substr($mes, 0, 4))
+            ->whereMonth('fecha', substr($mes, 5, 2))
+            ->sum('monto');
+        $saldoInicial = $this->calcularSaldoInicial($mes, $inicioMes);
+        $balance = (float) $totalAnticipos - (float) $totalGastos;
 
         return response()->json([
             "success" => true,
@@ -44,9 +51,60 @@ class PagoController extends BaseController
                 "mes"             => $mes,
                 "total_anticipos" => (float) $totalAnticipos,
                 "total_gastos"    => (float) $totalGastos,
-                "balance"         => (float) $totalAnticipos - (float) $totalGastos,
+                "balance"         => $balance,
+                "saldo_inicial"   => $saldoInicial,
+                "saldo_final"     => round($saldoInicial + $balance, 2),
+                "saldo_inicial_editado" => SaldoCajaMensual::where('mes', $mes)->exists(),
             ]
         ]);
+    }
+
+    public function actualizarSaldoInicial(Request $request)
+    {
+        $validado = $request->validate([
+            'mes' => 'required|date_format:Y-m',
+            'saldo_inicial' => 'required|numeric',
+        ]);
+
+        SaldoCajaMensual::updateOrCreate(
+            ['mes' => $validado['mes']],
+            ['saldo_inicial' => round((float) $validado['saldo_inicial'], 2)]
+        );
+
+        return $this->resumen(new Request(['mes' => $validado['mes']]));
+    }
+
+    private function calcularSaldoInicial(string $mes, string $inicioMes): float
+    {
+        $saldoMes = SaldoCajaMensual::where('mes', $mes)->first();
+        if ($saldoMes) {
+            return (float) $saldoMes->saldo_inicial;
+        }
+
+        $saldoAnterior = SaldoCajaMensual::where('mes', '<', $mes)
+            ->orderByDesc('mes')
+            ->first();
+
+        if ($saldoAnterior) {
+            $inicioAncla = Carbon::createFromFormat('Y-m', $saldoAnterior->mes)
+                ->startOfMonth()
+                ->toDateString();
+            $saldoAcumulado = (float) $saldoAnterior->saldo_inicial;
+        } else {
+            $inicioAncla = null;
+            $saldoAcumulado = 0;
+        }
+
+        $pagos = Pago::query()
+            ->where('fecha', '<', $inicioMes)
+            ->when($inicioAncla, fn ($query) => $query->where('fecha', '>=', $inicioAncla))
+            ->sum('monto');
+        $gastos = Gasto::query()
+            ->where('fecha', '<', $inicioMes)
+            ->when($inicioAncla, fn ($query) => $query->where('fecha', '>=', $inicioAncla))
+            ->sum('monto');
+
+        return round($saldoAcumulado + (float) $pagos - (float) $gastos, 2);
     }
 
     public function destroy($id)

@@ -51,6 +51,7 @@ class PedidoController extends BaseController
         $validado = $request->validate([
             'estado'       => 'sometimes|in:cotizado,anticipo_pagado,en_produccion,entregado,cancelado',
             'fecha_limite' => 'sometimes|nullable|date',
+            'descripcion'  => 'sometimes|nullable|string|max:255',
         ]);
 
         if (array_key_exists('fecha_limite', $validado)) {

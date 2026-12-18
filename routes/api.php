@@ -38,6 +38,7 @@ Route::get('/pedidos/buscar', [PedidoController::class, 'buscarPorFolio']);
 
 Route::get('/pagos', [PagoController::class, 'index']);
 Route::get('/pagos/resumen', [PagoController::class, 'resumen']);
+Route::put('/pagos/resumen', [PagoController::class, 'actualizarSaldoInicial']);
 Route::delete('/pagos/{id}', [PagoController::class, 'destroy']);
 
     Route::get('/gastos', [GastoController::class, 'index']);
