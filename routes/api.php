@@ -61,7 +61,7 @@ Route::delete('/pagos/{id}', [PagoController::class, 'destroy']);
         Route::patch('/eventos/{id}', [EventoController::class, 'update']);
         Route::delete('/eventos/{id}', [EventoController::class, 'destroy']);
         Route::post('/eventos/{eventoId}/inventario', [EventoController::class, 'storeInventario']);
-        Route::patch('/eventos/{eventoId}/inventario/{itemId}', [EventoController::class, 'updateVenta']);
+        Route::patch('/eventos/{eventoId}/inventario/{itemId}', [EventoController::class, 'updateInventario']);
         Route::delete('/eventos/{eventoId}/inventario/{itemId}', [EventoController::class, 'destroyInventario']);
     });
 });

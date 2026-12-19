@@ -64,6 +64,46 @@ class QuotationItemsAndEventInventoryTest extends TestCase
             ->assertJsonPath('data.producto_nombre', 'Llavero');
     }
 
+    public function test_event_inventory_product_can_update_all_editable_fields(): void
+    {
+        Sanctum::actingAs($this->admin(37));
+
+        $evento = $this->postJson('/api/eventos', [
+            'nombre' => 'Feria para editar inventario',
+            'fecha' => '2026-12-19',
+        ])->assertCreated()->json('data');
+
+        $producto = $this->postJson("/api/eventos/{$evento['id_eventos']}/inventario", [
+            'producto_nombre' => 'Llavero',
+            'cantidad_preparada' => 8,
+            'costo_unitario' => 10,
+            'precio_unitario' => 20,
+        ])->assertCreated()->json('data');
+
+        $this->patchJson("/api/eventos/{$evento['id_eventos']}/inventario/{$producto['id_evento_inventario']}", [
+            'cantidad_vendida' => 3,
+        ])->assertOk();
+
+        $this->patchJson("/api/eventos/{$evento['id_eventos']}/inventario/{$producto['id_evento_inventario']}", [
+            'producto_nombre' => 'Llavero actualizado',
+            'cantidad_preparada' => 10,
+            'cantidad_vendida' => 5,
+            'costo_unitario' => 15.5,
+            'precio_unitario' => 40,
+        ])->assertOk()
+            ->assertJsonPath('data.producto_nombre', 'Llavero actualizado')
+            ->assertJsonPath('data.cantidad_preparada', 10)
+            ->assertJsonPath('data.cantidad_vendida', 5)
+            ->assertJsonPath('data.costo_unitario', '15.50')
+            ->assertJsonPath('data.precio_unitario', '40.00')
+            ->assertJsonPath('data.ganancia_real', 122.5);
+
+        $this->patchJson("/api/eventos/{$evento['id_eventos']}/inventario/{$producto['id_evento_inventario']}", [
+            'cantidad_preparada' => 4,
+        ])->assertUnprocessable()
+            ->assertJsonPath('message', 'Las piezas preparadas no pueden ser menos que las ya vendidas.');
+    }
+
     public function test_pedido_can_update_description_and_delivery_date(): void
     {
         Sanctum::actingAs($this->admin(33));

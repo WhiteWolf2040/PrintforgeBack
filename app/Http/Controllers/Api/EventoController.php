@@ -109,29 +109,50 @@ class EventoController extends BaseController
         ], 201);
     }
 
-    public function updateVenta(Request $request, $eventoId, $itemId)
+    public function updateInventario(Request $request, $eventoId, $itemId)
     {
         $validado = $request->validate([
-            'cantidad_vendida' => 'required|integer|min:0',
+            'producto_nombre' => 'sometimes|required|string|max:255',
+            'cantidad_preparada' => 'sometimes|required|integer|min:1',
+            'cantidad_vendida' => 'sometimes|required|integer|min:0',
+            'costo_unitario' => 'sometimes|required|numeric|min:0',
+            'precio_unitario' => 'sometimes|required|numeric|gt:0',
         ]);
+        if ($validado === []) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Indica al menos un campo del producto para actualizar.',
+            ], 422);
+        }
+
         $evento = Evento::findOrFail($eventoId);
         if ($evento->estado === 'finalizado') {
             return response()->json([
                 'success' => false,
-                'message' => 'No se pueden registrar ventas en un evento finalizado.',
+                'message' => 'No se puede modificar el inventario de un evento finalizado.',
             ], 422);
         }
 
         $item = EventoInventario::where('evento_id', $evento->id_eventos)
             ->findOrFail($itemId);
-        if ($validado['cantidad_vendida'] > $item->cantidad_preparada) {
+        $cantidadPreparada = $validado['cantidad_preparada'] ?? $item->cantidad_preparada;
+        $cantidadVendida = $validado['cantidad_vendida'] ?? $item->cantidad_vendida;
+        if ($cantidadVendida > $cantidadPreparada) {
             return response()->json([
                 'success' => false,
-                'message' => 'Las unidades vendidas no pueden superar el inventario preparado.',
+                'message' => 'Las piezas preparadas no pueden ser menos que las ya vendidas.',
             ], 422);
         }
 
-        $item->update(['cantidad_vendida' => $validado['cantidad_vendida']]);
+        if (isset($validado['producto_nombre'])) {
+            $validado['producto_nombre'] = trim($validado['producto_nombre']);
+        }
+        foreach (['costo_unitario', 'precio_unitario'] as $campoPrecio) {
+            if (isset($validado[$campoPrecio])) {
+                $validado[$campoPrecio] = round((float) $validado[$campoPrecio], 2);
+            }
+        }
+        $item->update($validado);
 
         return response()->json(['success' => true, 'data' => $item->fresh('cotizacion')]);
     }
